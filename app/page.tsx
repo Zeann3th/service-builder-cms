@@ -1,103 +1,304 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import React, { useState, ChangeEvent, JSX } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Upload, Database, FileText, Send, Loader2 } from 'lucide-react';
+import { cmsService } from '@/service/cms.service';
+
+interface FormData {
+  type: 'jdbc' | 'mermaid-erd';
+  url: string;
+  username: string;
+  password: string;
+  content: string;
+  file: File | null;
+}
+
+export default function Home(): JSX.Element {
+  const [formData, setFormData] = useState<FormData>({
+    type: 'jdbc',
+    url: '',
+    username: '',
+    password: '',
+    content: '',
+    file: null
+  });
+
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleTypeChange = (value: 'jdbc' | 'mermaid-erd'): void => {
+    setFormData(prev => ({
+      ...prev,
+      type: value,
+      // Reset fields when type changes
+      url: '',
+      username: '',
+      password: '',
+      content: '',
+      file: null
+    }));
+  };
+
+  const handleInputChange = (field: keyof FormData, value: string): void => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0] || null;
+    setFormData(prev => ({
+      ...prev,
+      file: file
+    }));
+  };
+
+  const validateForm = (): boolean => {
+    if (formData.type === 'jdbc' && !formData.file) {
+      if (!formData.url || !formData.username || !formData.password) {
+        cmsService.showToast('error', 'Please fill in all database connection fields');
+        return false;
+      }
+    }
+
+    if (formData.type === 'mermaid-erd' && !formData.file) {
+      if (!formData.content.trim()) {
+        cmsService.showToast('error', 'Please provide Mermaid ERD content or upload a file');
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const handleSubmit = async (): Promise<void> => {
+    if (!validateForm()) {
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const result = await cmsService.migrate(formData);
+      
+      if (result.success) {
+        // Optionally reset form on success
+        // setFormData({
+        //   type: 'jdbc',
+        //   url: '',
+        //   username: '',
+        //   password: '',
+        //   content: '',
+        //   file: null
+        // });
+      }
+    } catch (error) {
+      console.error('Migration error:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const isSubmitDisabled = isLoading || (
+    formData.type === 'jdbc' && !formData.file && (!formData.url || !formData.username || !formData.password)
+  ) || (
+    formData.type === 'mermaid-erd' && !formData.file && !formData.content.trim()
+  );
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="min-h-screen bg-gray-50 text-gray-900 flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl">
+        <Card className="bg-white border border-gray-200 shadow-lg">
+          <CardHeader className="text-center border-b border-gray-100 pb-6">
+            <CardTitle className="text-2xl font-semibold text-gray-900 flex items-center justify-center gap-3">
+              <Database className="w-7 h-7 text-red-500" />
+              Service Builder - Database Layer
+            </CardTitle>
+            <p className="text-gray-600 mt-2">Configure your data source</p>
+          </CardHeader>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+          <CardContent className="p-8 space-y-6">
+            <div className="space-y-6">
+              {/* Type Selection */}
+              <div className="space-y-3">
+                <Label htmlFor="type" className="text-sm font-medium text-gray-700">
+                  Migration Type
+                </Label>
+                <Select value={formData.type} onValueChange={handleTypeChange}>
+                  <SelectTrigger className="bg-white border-gray-300 text-gray-900 focus:border-gray-400 focus:ring-0 focus:shadow-md">
+                    <SelectValue placeholder="Select migration type" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-white border-gray-200 shadow-lg">
+                    <SelectItem value="jdbc" className="text-gray-900 hover:bg-gray-50 focus:bg-gray-50">
+                      <div className="flex items-center gap-2">
+                        <Database className="w-4 h-4 text-gray-600" />
+                        JDBC Database
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="mermaid-erd" className="text-gray-900 hover:bg-gray-50 focus:bg-gray-50">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-gray-600" />
+                        Mermaid ERD
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Conditional Fields */}
+              {formData.type === 'jdbc' && (
+                <div className="space-y-6 p-6 bg-gray-50 rounded-lg border border-gray-200">
+                  <h3 className="text-lg font-medium text-gray-900 flex items-center gap-2">
+                    <Database className="w-5 h-5 text-red-500" />
+                    Database Configuration
+                  </h3>
+
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="url" className="text-sm font-medium text-gray-700">
+                        Database URL
+                      </Label>
+                      <Input
+                        id="url"
+                        type="url"
+                        placeholder="jdbc:postgresql://localhost:5432/database"
+                        value={formData.url}
+                        onChange={(e) => handleInputChange('url', e.target.value)}
+                        className="mt-2 bg-white border-gray-300 text-gray-900 placeholder-gray-400 focus:border-gray-400 focus:ring-0 focus:shadow-md"
+                        disabled={isLoading}
+                        required
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="username" className="text-sm font-medium text-gray-700">
+                          Username
+                        </Label>
+                        <Input
+                          id="username"
+                          type="text"
+                          placeholder="database_user"
+                          value={formData.username}
+                          onChange={(e) => handleInputChange('username', e.target.value)}
+                          className="mt-2 bg-white border-gray-300 text-gray-900 placeholder-gray-400 focus:border-gray-400 focus:ring-0 focus:shadow-md"
+                          disabled={isLoading}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="password" className="text-sm font-medium text-gray-700">
+                          Password
+                        </Label>
+                        <Input
+                          id="password"
+                          type="password"
+                          placeholder="••••••••"
+                          value={formData.password}
+                          onChange={(e) => handleInputChange('password', e.target.value)}
+                          className="mt-2 bg-white border-gray-300 text-gray-900 placeholder-gray-400 focus:border-gray-400 focus:ring-0 focus:shadow-md"
+                          disabled={isLoading}
+                          required
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {formData.type === 'mermaid-erd' && (
+                <div className="space-y-6 p-6 bg-gray-50 rounded-lg border border-gray-200">
+                  <h3 className="text-lg font-medium text-gray-900 flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-red-500" />
+                    Mermaid ERD Configuration
+                  </h3>
+
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="content" className="text-sm font-medium text-gray-700">
+                        Mermaid Content
+                      </Label>
+                      <Textarea
+                        id="content"
+                        placeholder="Enter your Mermaid ERD syntax here..."
+                        value={formData.content}
+                        onChange={(e) => handleInputChange('content', e.target.value)}
+                        className="mt-2 h-40 bg-white border-gray-300 text-gray-900 placeholder-gray-400 focus:border-gray-400 focus:ring-0 focus:shadow-md resize-none"
+                        rows={8}
+                        disabled={isLoading}
+                      />
+                    </div>
+
+                    <div className="relative">
+                      <div className="flex items-center justify-center">
+                        <span className="px-3 py-1 bg-white text-gray-500 text-sm rounded border border-gray-200">OR</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="file-upload" className="text-sm font-medium text-gray-700">
+                        Upload Mermaid File
+                      </Label>
+                      <div className="mt-2 relative">
+                        <input
+                          id="file-upload"
+                          type="file"
+                          accept=".md,.txt,.mermaid"
+                          onChange={handleFileChange}
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          disabled={isLoading}
+                        />
+                        <div className={`flex items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg bg-white transition-colors cursor-pointer ${
+                          isLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50'
+                        }`}>
+                          <div className="text-center">
+                            <Upload className="w-7 h-7 text-gray-400 mx-auto mb-2" />
+                            <p className="text-gray-700 font-medium">
+                              {formData.file ? formData.file.name : 'Click to upload or drag file here'}
+                            </p>
+                            <p className="text-gray-500 text-sm mt-1">
+                              Supports .md, .txt, .mermaid files
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Submit Button */}
+              <div className="pt-6 border-t border-gray-200">
+                <Button
+                  onClick={handleSubmit}
+                  disabled={isSubmitDisabled}
+                  className="w-full bg-red-500 hover:bg-red-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-medium py-3 px-6 rounded-lg transition-all duration-200 hover:shadow-lg focus:ring-0 focus:shadow-lg"
+                  size="lg"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Processing Migration...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-5 h-5 mr-2" />
+                      Start Migration
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
